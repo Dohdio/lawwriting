@@ -68,6 +68,7 @@
       check($('lookback').getBoundingClientRect().bottom<=$('passage').getBoundingClientRect().top &&
         $('lookahead').getBoundingClientRect().top>=input.getBoundingClientRect().bottom,'neighbor order');
       check($('toc').querySelectorAll('.item').length===d.articles.length,'contents');
+      check(!/\p{Script=Han}/u.test($('toc').textContent),'Hanja in contents');
       check(!$('toc').textContent.includes('삭제') && d.articles.every(a=>a.steps.length),'no deleted articles in index');
       const start=d.lines.findIndex(t=>/^제1조\(/.test(t));
       let last=start;
@@ -75,6 +76,7 @@
         check(s.idx>=last && s.id===id,'order');last=s.idx;
         check(!/\d{4}\. *\d+\. *\d+/.test(s.text) && s.text!==']','history '+s.text);
         check(!s.text.includes('삭제'),'deleted provision');
+        check(!/\p{Script=Han}|\(\)/u.test(s.text),'Hanja or empty parentheses '+s.text);
         check(compare(s.text,s.text,false).ok,'exact');
         check(compare(s.text,simple(s.text),true).ok,'aliases '+s.text);
         for(const re of [/[0-9]/,/[이가은는을를의에]/,/[가-힣]/,/ /]) {
@@ -88,7 +90,7 @@
         steps++;
       }
       for(let j=start;j<d.lines.length;j++) {
-        let t=d.lines[j].trim();
+        let t=d.lines[j].trim().replace(/\([\u4e00-\u9fff\uf900-\ufaff]+\)/g,'').replace('(立面圖: ','(');
         const parts=d.steps.filter(s=>s.idx===j).map(s=>s.text);
         if(/^제\d+[장절]/.test(t) || !t) continue;
         if(t.startsWith('[') || t===']') {
@@ -178,8 +180,8 @@
     $('down').click();check(line.text.startsWith('①'),'next');
     const before=line.id;type('2'+line.text.slice(1));key('Enter');check(line.id===before,'paragraph number');
     type('1'+line.text.slice(1));key('Enter');check(line.id===before+1,'number alias');
-    go(doc.steps.find(s=>s.text.includes('消防隊')).id);
-    type(line.text.split('消防隊')[0]);key('F2');check(input.value.endsWith('消防隊'),'Hanja');
+    go(doc.steps.find(s=>doc.lines[s.idx].includes('과(科)한다')).id);
+    check($('passage').textContent.includes('해당 조문의 벌금형을 과한다.'),'Korean only');
     $('source').click();check(box.querySelector('.here').textContent===doc.lines[line.idx],'source');modal.close();
     $('gear').click();check(box.textContent.includes(doc.sha),'hash display');modal.close();
     $('focus').click();check(document.body.classList.contains('focus') && $('lookback').offsetHeight && $('lookahead').offsetHeight,'focus');$('focus').click();

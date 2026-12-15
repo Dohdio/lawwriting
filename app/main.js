@@ -153,9 +153,9 @@ async function hash(bytes) {
   const result=await crypto.subtle.digest('SHA-256',bytes);
   return [...new Uint8Array(result)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
-// Filter only the editorial formats used in these HWP files. Keep the original view intact.
+// Keep the original view intact. Retain Korean definitions after a Hanja gloss.
 function practiceText(raw,previous='') {
-  const t=raw.trim();
+  const t=raw.trim().replace(/\(\p{Script=Han}+\)/gu,'').replace(/\(\p{Script=Han}+:\s*/gu,'(');
   if(/^\[(?:전문개정|본조신설|제목개정) \d{4}\. \d+\. \d+\.\]$/.test(t)) return '';
   if(/^\[(?:종전 )?제.+이동 <\d{4}\. \d+\. \d+\.>\]?$/.test(t)) return '';
   // One relocation note has its closing bracket in a separate HWP paragraph.
@@ -400,14 +400,10 @@ function update(requested=false) {
   if(requested && bad) input.setSelectionRange(j,j+1);
   const hints=$('hints');
   const symbols=[...new Set([...t].filter(c=>shortcuts[c] && c!=='\u00a0'))];
-  const hanja=t.slice(i).match(/^[\u3400-\u9fff\uf900-\ufaff]+/);
-  const hintKey=JSON.stringify([prefs.easy,symbols,hanja?.[0]]);
+  const hintKey=JSON.stringify([prefs.easy,symbols]);
   if(hints.dataset.key!==hintKey) {
     hints.dataset.key=hintKey; hints.replaceChildren();
-    if(hanja) {
-      const b=action(hanja[0]+' 입력 (F2)',()=>insert(hanja[0]),'');
-      hints.append(b);
-    } else if(symbols.length) {
+    if(symbols.length) {
       hints.append(node('span','기호 입력'));
       for(const c of symbols) {
         const btn=action(prefs.easy?c+' → '+shortcuts[c]:c,()=>insert(c),'');
@@ -459,12 +455,6 @@ input.onkeydown=e=>{
     if(e.repeat) {e.preventDefault();return;}
     if(e.isComposing || composing) {queuedEnter=true;return;}
     clearTimeout(timer);e.preventDefault();submit();
-  }
-  if(e.key==='F2' && !composing) {
-    e.preventDefault();
-    const {i}=compare(line.text,input.value,prefs.easy);
-    const h=line.text.slice(i).match(/^[\u3400-\u9fff\uf900-\ufaff]+/);
-    if(h) insert(h[0]);
   }
 };
 input.onbeforeinput=e=>{
@@ -558,8 +548,8 @@ $('guide').onclick=()=>{
   for(const [heading,message] of [
     ['문단 이동','입력이 원문과 일치할 때 Enter를 누르면 다음 문단이 열립니다. 맞은 글자는 원문에서 파란색, 입력칸에서 검정색으로 표시됩니다. 오타는 빨간색으로 표시됩니다. 화살표로 이동한 문단은 자동으로 완료되지 않습니다.'],
     ['진도 저장','저장 버튼이나 Ctrl+S로 완료한 문단과 현재 위치를 저장합니다. 자동 저장을 켜면 문단을 완료하거나 이동할 때마다 저장합니다. 다시 열면 저장한 문단에서 빈 입력칸으로 시작합니다.'],
-    ['기호와 한자','간편 입력을 켜면 ①은 1, ⑪은 11, ㆍ와 ·는 마침표(.), 「 」는 [ ], “ ”는 영문 큰따옴표("), ×는 *, Ⅲ은 III로 입력해도 됩니다. 아래 기호 버튼을 누르면 원문 기호가 입력됩니다. 한자 차례에는 F2 또는 한자 버튼으로 원문 한자를 넣을 수 있습니다.'],
-    ['원문과 공백','개정 이력과 해당 날짜는 필사에서 제외합니다. 원문 보기에서 모든 표기를 확인할 수 있습니다. 문단 양끝의 여백은 입력하지 않고 문장 안의 띄어쓰기는 그대로 입력합니다. 부칙의 줄 바꿈 방지 공백은 일반 공백으로 입력할 수 있습니다.'],
+    ['기호 입력','간편 입력을 켜면 ①은 1, ⑪은 11, ㆍ와 ·는 마침표(.), 「 」는 [ ], “ ”는 영문 큰따옴표("), ×는 *, Ⅲ은 III로 입력해도 됩니다. 아래 기호 버튼을 누르면 원문 기호가 입력됩니다.'],
+    ['원문과 공백','한글에 덧붙인 한자와 개정 이력, 해당 날짜는 필사에서 제외합니다. 원문 보기에서 모든 표기를 확인할 수 있습니다. 문단 양끝의 여백은 입력하지 않고 문장 안의 띄어쓰기는 그대로 입력합니다. 부칙의 줄 바꿈 방지 공백은 일반 공백으로 입력할 수 있습니다.'],
     ['단축키','F4로 집중 모드를 전환하고 Esc로 닫습니다. 입력칸 밖에서 / 키를 누르면 조문을 검색합니다.']
   ]) box.append(node('strong',heading),node('p',message));
 };
